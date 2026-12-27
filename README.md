@@ -34,7 +34,7 @@ Each recap sends at most 2,048 tokens of excerpts and asks for at most 256 token
    { "model": "<provider>/<model-id>" }
    ```
 
-   Use the same `provider/id` that `/model` shows, then `/reload`. If that model isn't available, `Alt+R` says so and sends nothing.
+   Write it the way you would pass it to `pi --model`, then `/reload`. If that model isn't available, `Alt+R` says so and sends nothing.
 2. Otherwise DeepSeek's `deepseek-flash` (`deepseek/deepseek-flash`), if you have it.
 3. Otherwise the model your session is using.
 

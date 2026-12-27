@@ -34,7 +34,7 @@ pi install npm:pi-recap-next
    { "model": "<provider>/<model-id>" }
    ```
 
-   写法和 `/model` 里显示的 `provider/id` 一样，改完 `/reload`。这个模型不可用时，`Alt+R` 会提示，不会发请求。
+   写法和 `pi --model` 的参数一样，改完 `/reload`。这个模型不可用时，`Alt+R` 会提示，不会发请求。
 2. 没设的话，用 DeepSeek 的 `deepseek-flash`（`deepseek/deepseek-flash`），前提是你配了它。
 3. 再没有，就用当前会话正在用的模型。
 
