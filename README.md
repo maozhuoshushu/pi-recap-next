@@ -19,7 +19,7 @@ It never runs in the background and never generates on its own. While the agent 
 ## Install
 
 ```bash
-pi install npm:pi-recap-next
+pi install git:github.com/zzhan111/pi-recap-next
 ```
 
 Then `/reload`.

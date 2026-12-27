@@ -19,7 +19,7 @@
 ## 安装
 
 ```bash
-pi install npm:pi-recap-next
+pi install git:github.com/zzhan111/pi-recap-next
 ```
 
 然后 `/reload`。
