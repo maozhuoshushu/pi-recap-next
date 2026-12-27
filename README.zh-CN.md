@@ -24,7 +24,21 @@ pi install npm:pi-recap-next
 
 然后 `/reload`。
 
-**模型：** 这一版固定用 DeepSeek 的 `deepseek-flash`（pi 里是 `deepseek/deepseek-flash`），每次最多送 2048 token 的摘录、生成不超过 256 token。没配这个模型时，`Alt+R` 只会提示不可用。
+## 选模型
+
+每次回顾最多送 2048 token 的摘录、生成不超过 256 token，用小而快的模型就够了。按下面的顺序选：
+
+1. `~/.pi/agent/recap.json` 里的 `model`（如果你设了）：
+
+   ```json
+   { "model": "<provider>/<model-id>" }
+   ```
+
+   写法和 `/model` 里显示的 `provider/id` 一样，改完 `/reload`。这个模型不可用时，`Alt+R` 会提示，不会发请求。
+2. 没设的话，用 DeepSeek 的 `deepseek-flash`（`deepseek/deepseek-flash`），前提是你配了它。
+3. 再没有，就用当前会话正在用的模型。
+
+recap 只读 `recap.json`，不会创建或改写它。
 
 ## 改快捷键
 

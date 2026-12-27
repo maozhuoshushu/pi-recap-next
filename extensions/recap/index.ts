@@ -28,8 +28,39 @@ function readRecapKeys(path: string): KeyId[] {
 	return ["alt+r"];
 }
 
+type ModelRef = Readonly<{ provider: string; id: string }>;
+// The default is cheap and fast; with no such model configured, recap falls back to the session's model.
+const DEFAULT_MODEL: ModelRef = { provider: "deepseek", id: "deepseek-flash" };
+const label = (ref: ModelRef): string => `${ref.provider}/${ref.id}`;
+
+/** `<agent-dir>/recap.json`: `{ "model": "provider/id" }`. Missing or malformed means "not configured". */
+export function readRecapModel(path: string): ModelRef | undefined {
+	try {
+		const config: unknown = JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
+		if (typeof config !== "object" || config === null || Array.isArray(config) || !("model" in config)) return undefined;
+		const value = config.model;
+		if (typeof value !== "string") return undefined;
+		const slash = value.trim().indexOf("/");
+		if (slash <= 0 || slash === value.trim().length - 1) return undefined;
+		return { provider: value.trim().slice(0, slash), id: value.trim().slice(slash + 1) };
+	} catch {}
+	return undefined;
+}
+
 export default function (pi: ExtensionAPI): void {
 	let state: RecapState = { kind: "idle" };
+	// Read once per factory invocation, like the shortcut: edit recap.json, then /reload.
+	const configured = readRecapModel(join(getAgentDir(), "recap.json"));
+
+	function pickModel(ctx: ExtensionContext): { model?: ReturnType<ExtensionContext["modelRegistry"]["find"]>; missing: string } {
+		const registry = ctx.modelRegistry;
+		if (configured) return { model: registry.find(configured.provider, configured.id), missing: label(configured) };
+		const preferred = registry.find(DEFAULT_MODEL.provider, DEFAULT_MODEL.id);
+		if (preferred) return { model: preferred, missing: label(DEFAULT_MODEL) };
+		let current: ReturnType<ExtensionContext["modelRegistry"]["find"]>;
+		try { current = ctx.model; } catch {}
+		return { model: current, missing: `${label(DEFAULT_MODEL)}，也没有当前模型` };
+	}
 
 	function clear(ui: ExtensionContext["ui"]): Promise<void> | undefined {
 		const loading = state.kind === "loading" ? state : undefined;
@@ -62,9 +93,9 @@ export default function (pi: ExtensionAPI): void {
 			const sm = ctx.sessionManager;
 			const scope: Scope = { sessionId: sm.getSessionId(), leafId: sm.getLeafId() };
 			const registry = ctx.modelRegistry;
-			const model = registry.find("deepseek", "deepseek-flash");
+			const { model, missing } = pickModel(ctx);
 			if (!model) {
-				ui.notify("回顾不可用：未找到 deepseek/deepseek-flash", "warning");
+				ui.notify(`回顾不可用：未找到 ${missing}（可在 recap.json 里设置 model）`, "warning");
 				return;
 			}
 			const budget = Math.min(2048, model.contextWindow - 1024);

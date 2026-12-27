@@ -19,6 +19,8 @@ const flush = async () => { await turn(); };
 
 const agentDir = "/virtual-recap-agent";
 const configPath = `${agentDir}/keybindings.json`;
+const recapPath = `${agentDir}/recap.json`;
+let recapText;
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 process.env.PI_CODING_AGENT_DIR = agentDir;
 let configText;
@@ -26,6 +28,10 @@ const reads = [];
 const originalRead = fs.readFileSync;
 const originalExists = fs.existsSync;
 mock.method(fs, "readFileSync", (path, ...args) => {
+	if (path === recapPath) {
+		if (recapText === undefined) throw Object.assign(new Error("missing"), { code: "ENOENT" });
+		return recapText;
+	}
 	if (path !== configPath) return originalRead(path, ...args);
 	reads.push(path);
 	if (configText instanceof Error) throw configText;
@@ -48,11 +54,12 @@ after(() => {
 	syncBuiltinESMExports();
 });
 
-async function host({ empty = false, missing = false, real = false, config = undefined } = {}) {
+async function host({ empty = false, missing = false, real = false, config = undefined, recap = undefined, current = false } = {}) {
 	configText = config;
+	recapText = recap;
 	const sm = SessionManager.inMemory("/recap-test");
 	if (!empty) sm.appendMessage({ role: "user", content: "完成测试后检查差异", timestamp: 0 });
-	const faux = fauxProvider({ provider: "deepseek", models: [{ id: missing ? "other" : "deepseek-flash" }] });
+	const faux = fauxProvider({ provider: "deepseek", models: missing ? [{ id: "other" }] : [{ id: "deepseek-flash" }, { id: "other" }] });
 	const modelRuntime = await ModelRuntime.create({
 		credentials: new InMemoryCredentialStore(), modelsPath: null, refreshOnCreate: false, allowModelNetwork: false,
 	});
@@ -76,7 +83,7 @@ async function host({ empty = false, missing = false, real = false, config = und
 	const placements = [];
 	const forbidden = () => { throw new Error("Main session action forbidden"); };
 	runner.bindCore(runtime, {
-		getModel: forbidden, getScopedModels: () => [], isIdle: () => idle,
+		getModel: current ? () => registry.find("deepseek", "other") : forbidden, getScopedModels: () => [], isIdle: () => idle,
 		isProjectTrusted: () => false, getSignal: forbidden, abort: forbidden,
 		hasPendingMessages: () => pending, shutdown: forbidden, getContextUsage: forbidden,
 		compact: forbidden, getSystemPrompt: forbidden,
@@ -749,4 +756,33 @@ test("the local deadline says why the recap disappeared, exactly once", async ()
 		await flush();
 		assert.equal(h.warnings.length, 1, "the aborted request adds no second notice");
 	} finally { mock.timers.reset(); }
+});
+
+test("recap.json chooses the model; a missing choice warns instead of falling back", async () => {
+	const h = await host({ recap: JSON.stringify({ model: "deepseek/other" }) });
+	h.press();
+	assert.equal(h.calls.length, 1);
+	assert.equal(h.calls[0].model.id, "other");
+	await h.settle();
+	const gone = await host({ recap: JSON.stringify({ model: "nowhere/none" }) });
+	gone.press();
+	assert.equal(gone.calls.length, 0);
+	assert.match(gone.warnings[0], /nowhere\/none/);
+});
+
+test("without deepseek-flash or recap.json, recap uses the session's current model", async () => {
+	const h = await host({ missing: true, current: true });
+	h.press();
+	assert.equal(h.calls.length, 1);
+	assert.equal(h.calls[0].model.id, "other");
+	await h.settle();
+});
+
+test("malformed recap.json is ignored and the default model is used", async () => {
+	for (const recap of ["{", JSON.stringify({ model: "no-slash" }), JSON.stringify({ model: 3 }), JSON.stringify([])]) {
+		const h = await host({ recap });
+		h.press();
+		assert.equal(h.calls[0].model.id, "deepseek-flash", recap);
+		await h.settle();
+	}
 });

@@ -24,7 +24,21 @@ pi install npm:pi-recap-next
 
 Then `/reload`.
 
-**Model:** this version uses DeepSeek's `deepseek-flash` (`deepseek/deepseek-flash` in pi), with at most 2,048 tokens of excerpts in and 256 tokens out per recap. Without that model configured, `Alt+R` shows a notice and does nothing.
+## Choose the model
+
+Each recap sends at most 2,048 tokens of excerpts and asks for at most 256 tokens back, so a small, fast model is enough. Recap picks the model in this order:
+
+1. `model` in `~/.pi/agent/recap.json`, if you set one:
+
+   ```json
+   { "model": "<provider>/<model-id>" }
+   ```
+
+   Use the same `provider/id` that `/model` shows, then `/reload`. If that model isn't available, `Alt+R` says so and sends nothing.
+2. Otherwise DeepSeek's `deepseek-flash` (`deepseek/deepseek-flash`), if you have it.
+3. Otherwise the model your session is using.
+
+Recap only reads `recap.json`; it never creates or writes it.
 
 ## Change the shortcut
 
